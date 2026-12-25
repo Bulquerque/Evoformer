@@ -1,2 +1,3 @@
-# Protocolo local, anterior à agregação
-Quatro bases empíricas e quatro funções sintéticas em painéis separados. Cinco dobras. Comparação principal da combinação de crédito por CPU e filtro contra a calibrada 3.6 sem os dois mecanismos, aos 3 s de CPU de processo. Orçamento secundário de 1 s na mesma trajetória. Contam os treinos terminados até o corte, sem reajuste e sem teste na busca. Registrar também o tempo consumido por operações que ultrapassam o limite, sem aproveitá-las. Controles com apenas um componente e grade convencional. RMSE concatenado por tarefa, média geométrica de razões, MAE secundário. Relatar todas as tarefas. A amostra de conveniência não sustenta generalização universal. Sem pré-registro externo.
+# Protocol
+
+Four empirical datasets and four synthetic tasks, five folds each. Compare policies at one and three CPU seconds. Only completed candidates are eligible. No final refit is included. Repeat the main empirical comparison to assess timing sensitivity.

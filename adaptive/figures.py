@@ -7,7 +7,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
-OUT=ROOT.parent/'manuscrito'
+OUT=ROOT.parent/'figures'
 NAMES=['Original','Crédito','Filtro','Conjunta','Adaptativa','Grade']
 plt.rcParams.update({'font.size':9,'axes.spines.top':False,'axes.spines.right':False,
                      'axes.spines.left':False,'axes.spines.bottom':False,

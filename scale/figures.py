@@ -7,7 +7,7 @@ import pandas as pd
 import numpy as np
 from .analyze import HERE,REAL,SIM
 
-OUT=HERE.parent/'manuscrito'
+OUT=HERE.parent/'figures'
 plt.rcParams.update({'font.size':9,'axes.spines.top':False,'axes.spines.right':False,
                      'axes.spines.left':False,'axes.spines.bottom':False,'xtick.major.size':0,'ytick.major.size':0})
 def dec(x,d=3):

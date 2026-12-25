@@ -7,7 +7,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
-OUT = ROOT.parents[1]/'manuscrito'
+OUT = ROOT.parents[1]/'figures'
 names = dict(zip('grid parallel augmented shared linear restart evolve guided guided32 bandit rf placebo guided8 extra xgb residual tree hist svr mean'.split(),
     'Grade de 16|Paralela|Aumentada|Compartilhada|Ridge|Reinício|Evolução|Calibrada 16|Calibrada 32|Bandit|Random Forest|Placebo|Calibrada 8|ExtraTrees|XGBoost|Residual direta|Árvore|HistGradientBoosting|SVR|Média'.split('|')))
 plt.rcParams.update({'font.size':9,'axes.spines.top':False,'axes.spines.right':False,
