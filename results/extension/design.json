@@ -1,0 +1,59 @@
+{
+  "python": "3.12.16",
+  "budget": 16,
+  "seeds": [
+    11,
+    29,
+    47
+  ],
+  "permutations": 63,
+  "test_fraction": 0.3,
+  "datasets": {
+    "engel": {
+      "target": "foodexp",
+      "features": [
+        "income"
+      ],
+      "n": 235,
+      "sha256": "7f3d46160567c1c5660cced5e3b40db9e7ad4c229fb53156bc06edc0b1e46bd9"
+    },
+    "fair": {
+      "target": "affairs",
+      "features": [
+        "rate_marriage",
+        "age",
+        "yrs_married",
+        "children",
+        "religious",
+        "educ",
+        "occupation",
+        "occupation_husb"
+      ],
+      "n": 6366,
+      "sha256": "90b2177cdc6708c632a82feaadf2d2f1edbd2692c001ed29d25dc2ab0237638c"
+    },
+    "randhie": {
+      "target": "mdvis",
+      "features": [
+        "lncoins",
+        "idp",
+        "lpi",
+        "fmde",
+        "physlm",
+        "disea",
+        "hlthg",
+        "hlthf",
+        "hlthp"
+      ],
+      "n": 1000,
+      "sha256": "37d2fa57e9ecfa66be09e8f1e5f23cfbf9ba52cf1f5ddb5a4b3eec10846849cb"
+    }
+  },
+  "dependencies": {
+    "statsmodels": "0.15.0",
+    "scikit-learn": "1.8.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "threadpoolctl": "3.6.0"
+  }
+}

@@ -1,0 +1,5 @@
+-r requirements-tested.txt
+catboost==1.2.10
+lightgbm==4.7.0
+# Install the CPU wheel from the PyTorch CPU index first to avoid GPU packages.
+torch==2.16.0

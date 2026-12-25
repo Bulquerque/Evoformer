@@ -1,0 +1,16 @@
+{
+  "python": "3.12.16",
+  "budget": 16,
+  "seeds": [
+    11,
+    29,
+    47
+  ],
+  "permutations": 19,
+  "dependencies": {
+    "scikit-learn": "1.8.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "threadpoolctl": "3.6.0"
+  }
+}

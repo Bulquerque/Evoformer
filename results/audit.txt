@@ -1,0 +1,8 @@
+control19 {'fits': 75, 'multi_node': 28, 'probes': 60, 'positive': 0, 'contextual_routes': 0, 'residual_hints': 0, 'retried': 60, 'same_as_bandit': 15}
+pilot {'fits': 75, 'multi_node': 28, 'probes': 60, 'positive': 17, 'contextual_routes': 25, 'residual_hints': 38, 'retried': 63, 'same_as_bandit': 10}
+extension {'fits': 45, 'multi_node': 20, 'probes': 36, 'positive': 21, 'contextual_routes': 32, 'residual_hints': 44, 'retried': 43, 'same_as_bandit': 4}
+val_runs ratio 0.889162
+val_runs cpu_ratio 2.244543
+prospective_stress_runs ratio 0.993377
+prospective_stress_runs cpu_ratio 2.29421
+shared / parallel {'diabetes': 0.9965604203742393, 'friedman': 0.8737980282645967, 'linear': 1.0036497239660054, 'null': 1.0013237325711533, 'threshold': 1.0152029991380647} 0.9766182895379111

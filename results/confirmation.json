@@ -1,0 +1,18 @@
+{
+  "challenger": "guided_no_probes",
+  "reference": "guided_calibrated",
+  "rmse_ratio": 1.0151569715992654,
+  "rmse_ci95_by_task": [
+    0.998855381056286,
+    1.0347758794291573
+  ],
+  "cpu_ratio": 1.021153665246716,
+  "cpu_ci95_by_task": [
+    0.944405271495446,
+    1.1224430860746426
+  ],
+  "n_tasks": 14,
+  "decision": "DO_NOT_PROMOTE",
+  "promoted": false,
+  "note": "Development-selected candidate; confirmatory-style check only; same ecosystem and previously explored synthetic families."
+}

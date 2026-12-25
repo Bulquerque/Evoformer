@@ -1,0 +1,29 @@
+{
+  "old_timed": {
+    "n_cases": 10,
+    "stable_graph_cases": 6,
+    "stable_prediction_cases": 6,
+    "stable_trajectory_cases": 5,
+    "mean_cpu": 0.41690668753333293,
+    "mean_probe_hits": 0.0
+  },
+  "fixed_score": {
+    "n_cases": 10,
+    "stable_graph_cases": 10,
+    "stable_prediction_cases": 10,
+    "stable_trajectory_cases": 10,
+    "mean_cpu": 0.42351093166666665,
+    "mean_probe_hits": 0.0
+  },
+  "fixed_score_probe_cache": {
+    "n_cases": 10,
+    "stable_graph_cases": 10,
+    "stable_prediction_cases": 10,
+    "stable_trajectory_cases": 10,
+    "mean_cpu": 0.420552254233333,
+    "mean_probe_hits": 3.8
+  },
+  "memoized_matches_deterministic_prediction": 30,
+  "n_pair_comparisons": 30,
+  "memoized_cpu_ratio_geomean": 0.9894818760391871
+}

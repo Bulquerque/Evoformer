@@ -1,0 +1,1 @@
+[{"round": 3, "action": "feature", "status": "failed", "reason": "ValueError: Feature map polynomial expansion exceeds safe feature budget", "hash": "a7b901b088c638effcd5ff510a38c8620cb512c93d599049122a715582e0faac", "parent_hash": "9872a80c06c8e80adb03bcc2c33e8fcac04b9b62efab40ce6702a5036a2e4c1b", "target_node": null}]

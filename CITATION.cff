@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite the software version used and the original datasets."
+title: "Evoformer: Heterogeneous regression graphs"
+type: software
+version: "3.8.0"
+authors:
+  - family-names: "Hickman"
+    given-names: "Hugo Penna de Bediaga"
+license: MIT

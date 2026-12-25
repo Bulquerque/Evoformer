@@ -1,0 +1,28 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-tested.txt
+      - run: python -m pip install --no-deps .
+      - run: python -m pytest -q
+      - run: python -m evoformer.audit_study
+      - run: python -m validation.analyze
+      - run: python -m validation.plots
+      - run: python -m validation.example
+      - run: python -m scale.analyze
+      - run: python -m scale.figures
+      - run: python -m adaptive.analyze
+      - run: python -m adaptive.figures

@@ -1,0 +1,2 @@
+Python 3.12.16. Original run: 6 main and 5 supplemental workers. Repeated run: 6 workers each. One BLAS/OpenMP thread per worker. See validation/README.md.
+Verified 1710 main and 1395 additional evaluations, excluding CPU times.
