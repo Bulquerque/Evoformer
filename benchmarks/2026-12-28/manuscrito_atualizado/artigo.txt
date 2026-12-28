@@ -1,0 +1,295 @@
+# Evoformer: viés indutivo e evolução da estrutura de grafos de regressão
+@ Evoformer: inductive bias and structural evolution in regression graphs
+= Hugo Penna de Bediaga Hickman
+: Ciências Econômicas, Pontifícia Universidade Católica do Rio de Janeiro (PUC-Rio)
+: Rio de Janeiro, dezembro de 2026
+## Resumo
+~ Quando uma regressão erra sistematicamente, vale mais a pena corrigir a previsão ou alterar a estrutura que a produziu? O Evoformer representa combinações de estimadores por grafos e utiliza resíduos para orientar sua evolução. A primeira etapa compara estruturas fixas e políticas de busca em doze bases empíricas e seis tarefas sintéticas. Nenhum dos quatro contrastes principais foi significativo após correção de Holm. A segunda etapa atribui crédito às operações pelo ganho marginal por segundo de CPU e filtra substituições do melhor grafo. Na terceira, um controlador alterna esses mecanismos durante a busca. Em seis bases reais adicionais, com 31.190 a 327.346 registros, o controlador reduziu a raiz do erro quadrático médio em 0,260% aos cinco segundos e elevou o erro em 0,057% aos doze. A combinação fixa reduziu o erro em 4,49% aos doze segundos, mas, excluída a base Diamonds, houve aumento de 0,59%. Nas nove bases da replicação, o RMSE adaptativo aumentou 1,02% frente à original na janela longa. Com a guarda de parede ampliada, aumentou 2,07%. A evidência indica sensibilidade às tarefas e ao orçamento.
+~ Palavras-chave: viés indutivo, regressão, aprendizado de máquina automatizado, busca evolutiva.
+## Abstract
+~ Evoformer represents combinations of regression models as directed acyclic graphs and uses residuals to guide structural evolution. The first experiment compares fixed graphs and search policies across twelve empirical datasets and six synthetic tasks. None of the four primary contrasts reached significance after Holm adjustment. The second experiment rewards operations for their marginal gains per CPU second and filters incumbent replacements. The third uses an online controller to switch these mechanisms on and off. Across six additional datasets with 31,190 to 327,346 observations, adaptive control reduced root mean squared error by 0.260% at five seconds and increased it by 0.057% at twelve seconds. Always using both mechanisms reduced error by 4.49% at twelve seconds. Removing Diamonds reversed this result to a 0.59% increase. In a nine-dataset replication, adaptive RMSE increased 1.02% against the original at the long eligibility window. With a longer wall-clock guard, it increased 2.07%. Performance depended on the tasks and budgets.
+~ Keywords: inductive bias, regression, automated machine learning, evolutionary search.
+---
+## 1 Introdução
+Suponha que uma regressão linear explique boa parte da variação da despesa com alimentação em função da renda, mas subestime sistematicamente o gasto das famílias em determinada faixa de renda. Como corrigir essa previsão? Uma possibilidade seria substituir a regressão por uma árvore de decisão. Outra seria manter a regressão e utilizar a árvore para estimar o erro que a primeira comete.
+Há ainda uma terceira possibilidade. A previsão da regressão poderia entrar como variável explicativa da própria árvore. Nesse caso, apesar de se utilizarem os mesmos dois modelos, muda tanto a informação disponível para a árvore quanto a função que se espera que ela desempenhe.
+Ao se ampliar o número de modelos, a quantidade de combinações possíveis cresce rapidamente. Cada nova ligação permite reutilizar informação e, ao mesmo tempo, pode exigir que parte da estrutura seja treinada novamente. Faz sentido, portanto, perguntar se a informação obtida ao longo do treinamento ajuda a escolher qual ligação alterar.
+O objetivo deste artigo é separar duas questões. A primeira diz respeito ao desempenho de uma estrutura, uma vez definida a forma como seus componentes se relacionam. A segunda diz respeito à capacidade do algoritmo de encontrar uma boa estrutura, dado um número limitado de avaliações. É perfeitamente possível que uma combinação reduza o erro e que o procedimento desenvolvido para encontrá-la apresente um desempenho inferior ao de uma regra mais simples.
+Utiliza-se o termo rede amórfica para designar uma rede cuja largura, profundidade e ramificações resultam das operações de construção do grafo. A implementação estudada restringe-se a grafos acíclicos de regressão escalar. A denominação Evoformer também aparece em Jumper et al. (2021), em uma aplicação distinta. O projeto apresentado aqui é independente daquele trabalho.
+O piloto que motivou esta investigação encontrou redução de 2,34% no erro da composição residual compartilhada frente à paralela. Excluída uma das cinco tarefas, a redução transformou-se em aumento de 0,42%. A pergunta que orienta a ampliação do estudo é até que ponto a vantagem observada decorre de uma propriedade geral da combinação ou das características das tarefas escolhidas.
+Para respondê-la, utilizam-se nove bases adicionais, um controle que embaralha os resíduos e uma comparação com o ajuste de modelos convencionais. Essa última comparação procura responder a uma questão prática. Sendo possível avaliar dezesseis alternativas, quanto se ganha ao empregá-las na construção de grafos? A segunda etapa substitui o limite de candidatos por um limite de CPU e avalia se uma alteração deve receber crédito pelo ganho por segundo, mesmo quando ainda não consegue superar a melhor estrutura disponível. Por fim, investiga-se se a própria busca consegue decidir quando aplicar esse critério.
+---
+## 2 Referencial teórico
+### 2.1 Combinação de estimadores
+A ideia de utilizar as previsões de diferentes modelos como insumo de um estimador posterior aparece no stacked generalization de Wolpert (1992). Um aspecto central desse procedimento é a maneira pela qual se produzem as previsões usadas para treinar o combinador. Quando uma árvore é avaliada nas mesmas observações utilizadas em seu ajuste, o erro disponível para o modelo seguinte pode ser muito menor que aquele que a árvore apresentará em dados novos.
+No Evoformer, uma previsão pode participar simultaneamente de mais de uma etapa. Por exemplo, uma regressão Ridge, que penaliza a magnitude dos coeficientes (Hoerl e Kennard, 1970), pode fornecer a tendência inicial, participar da construção de um alvo residual e entrar diretamente no modelo final. A árvore que aprende a correção e a regressão original passam a compartilhar uma parte do cálculo.
+### 2.2 Busca de estruturas
+Hernandez et al. (2025) apresentam uma implementação do TPOT que utiliza programação genética na otimização de pipelines. A representação de uma solução por um grafo, portanto, já possui precedentes em aprendizado de máquina automatizado. A questão específica deste estudo é quanto se ganha ao orientar as modificações do grafo a partir do erro observado.
+O controle experimental conserva a seleção de estruturas de origem e sorteia as modificações. O termo evolução sem orientação será utilizado nesse sentido. Os candidatos ainda dependem das soluções anteriores, o que distingue o controle de uma amostragem independente de grafos.
+### 2.3 O papel do viés indutivo
+Por viés indutivo entende-se aqui a preferência que o procedimento atribui a determinadas soluções antes de observar o erro de teste. A restrição a grafos acíclicos, a penalização de estruturas dispendiosas e a preferência por operadores que já tiveram bom desempenho são três exemplos. O termo tem sentido diferente do viés de um estimador na decomposição do erro quadrático.
+Há uma razão para preservar parte da aleatoriedade. Se uma árvore ajusta bem o primeiro resíduo, insistir em árvores pode parecer natural, mesmo que o erro remanescente seja quase linear. Uma política que nunca retoma alternativas abandonadas cedo dificilmente perceberá essa mudança. A busca aleatória constitui, por isso, uma referência importante para avaliar o ganho de adaptar propostas (Bergstra e Bengio, 2012).
+---
+## 3 Metodologia
+### 3.1 Construção das redes
+Sejam x as características de uma observação, y o valor a ser previsto e f(x) a previsão inicial. Na composição residual, uma árvore estima uma correção d(x) a partir das características e da previsão da regressão. Definindo r = y − f(x), a redução do erro quadrático ao se incorporar a correção é dada por
+> r² − (r − d)² = 2rd − d².                                     (1)
+Se o valor observado for 100 e a previsão inicial for 80, o erro quadrático será 400. Uma correção de 15 reduz esse erro para 25. Uma correção de 45 o eleva para 625. Em ambos os casos, a árvore identifica corretamente o sentido do ajuste. A diferença está na magnitude. Para r positivo, a correção melhora a previsão se estiver estritamente entre zero e 2r.
+A partir dessa ideia, comparam-se seis estruturas. As duas primeiras utilizam apenas Ridge ou apenas uma árvore. A terceira soma à regressão a correção da árvore. A quarta, denominada paralela, combina por meio de outra Ridge as previsões de uma regressão e de uma árvore ajustadas separadamente. Na quinta, denominada aumentada, a árvore também recebe a previsão da regressão. Na sexta, a residual compartilhada, combinam-se a previsão inicial e a previsão já corrigida.
+Nas estruturas fixas, as árvores têm profundidade máxima cinco e pelo menos cinco observações por folha. O componente Ridge inicial padroniza as variáveis no treinamento. O combinador recebe previsões geradas fora da dobra de ajuste, com duas dobras. Quando há mais de um nível, o programa reajusta os ancestrais do nó na respectiva amostra de treinamento.
+### 3.2 Critério de seleção
+Cada busca avalia 16 candidatos com até oito nós. As bases permitidas são Ridge, árvore de decisão e árvore extremamente aleatorizada. A seleção minimiza o RMSE de validação dividido pelo desvio padrão do alvo de ajuste, acrescido de 0,002 ln(1 + C), em que C representa a quantidade estimada de ajustes do grafo. Essa penalidade aproxima a complexidade computacional. O tempo de execução não entra diretamente na pontuação.
+A composição compartilhada tem uma particularidade. Se a saída final é af + b(f + d), o peso efetivo da regressão inicial é a + b e o da correção é b. Assim, uma árvore útil, mas excessivamente agressiva, pode receber peso pequeno sem que se abandone a previsão de partida. A regularização do combinador também influencia essa escolha.
+O limite de oito nós mantém viável o ajuste com previsões fora da dobra. Os valores de penalização, a profundidade e o tamanho da busca foram mantidos do piloto para evitar escolhê-los em função das nove bases adicionais. A seção 5.4 avalia a sensibilidade ao número de candidatos.
+---
+### 3.3 Políticas de busca e calibração
+A primeira política seleciona grafos de origem e sorteia as modificações. A segunda acrescenta um bandit, mecanismo que considera as recompensas anteriores dos operadores ao distribuir novas tentativas. A terceira mantém o bandit e acrescenta o diagnóstico dos resíduos. Esse diagnóstico pode orientar a escolha da operação ou fornecer uma indicação sobre a família de estimadores.
+Examinam-se três padrões nos resíduos padronizados. O primeiro mede a associação linear com as variáveis explicativas. O segundo considera seus quadrados centrados. O terceiro compara médias em grupos separados pela mediana de cada variável. Em cada família utiliza-se o maior sinal absoluto entre as variáveis. A permutação dos resíduos fornece uma referência para a magnitude que o máximo pode atingir por acaso.
+Se B é o número de permutações e k indica quantas estatísticas permutadas igualam ou superam a observada, estima-se a cauda pela expressão de Phipson e Smyth (2010).
+> p = (1 + k) / (B + 1).                                             (2)
+Para as três famílias, define-se q como o menor valor entre 1 e três vezes o menor p. A intensidade da orientação é dada por
+> s = máx{0, 1 − q / 0,15}.                                          (3)
+Como k não pode ser negativo, a intensidade só pode ser positiva se 3/(B + 1) < 0,15. Com 19 permutações, o menor q possível é exatamente 0,15. Mesmo que o padrão observado supere todos os valores permutados, o peso da orientação será zero. O menor número inteiro de permutações que admite peso positivo é 20. Com 63, a intensidade máxima chega a 0,6875.
+Adotam-se 63 permutações em todas as buscas com diagnóstico deste estudo. O programa utiliza 0,70s como probabilidade de recorrer à recomendação contextual nas propostas globais elegíveis. Uma recomendação pode coincidir com a ação que já seria escolhida. Além disso, o subconjunto de diagnóstico é reutilizado ao longo da busca. Assim, interpreta-se s como uma regra de decisão e evita-se atribuir a q o significado de um teste confirmatório sobre a superioridade de uma arquitetura.
+Para construir o placebo, permutam-se os resíduos entre observações antes de calcular os três diagnósticos. A distribuição dos erros é preservada, mas sua associação com os atributos é desfeita em expectativa. As respostas usadas para ajustar e selecionar os candidatos permanecem intactas. O placebo pode alterar tanto a frequência das recomendações quanto o conteúdo delas.
+---
+### 3.4 Como uma estrutura evolui
+Cada busca começa com uma Ridge, uma árvore e uma árvore extremamente aleatorizada. A cada rodada, o algoritmo pode modificar o melhor candidato ou recuperar uma alternativa do arquivo de soluções. Um novo ramo pode explorar outra família de funções, uma ligação pode reutilizar previsões anteriores e uma correção pode aprender o erro remanescente. As propostas repetidas são descartadas por sua representação estrutural.
+Na evolução sem orientação, sorteia-se a operação admissível. O bandit considera a recompensa acumulada e explora operadores pouco testados. Para uma redução positiva g do objetivo em relação ao grafo de origem, a recompensa é tanh(5g). A função limita a influência de uma melhora excepcional. Ganhos negativos recebem recompensa zero. Na política calibrada, o sinal dos resíduos também pode alterar a escolha.
+: Figura 1. Grafo selecionado e trajetória da validação interna na segunda dobra de Iris (oito candidatos)
+! example
+: Fonte: elaboração própria com base no registro Iris_1.json. A linha acompanha o menor objetivo interno observado. O índice da dobra no arquivo começa em zero.
+A quinta avaliação acrescentou uma transformação e uma árvore extremamente aleatorizada. O objetivo caiu de 0,1689 para 0,1466. Com oito candidatos, a saída é a média de duas previsões. Com dezesseis, a nona avaliação combina essa média com outra Ridge e reduz o objetivo a 0,1395. A previsão linear passa a receber peso total de 75%. Uma estrutura com mais nós pode, portanto, apenas mudar os pesos de modelos já disponíveis.
+---
+## 4 Desenho experimental
+### 4.1 Bases empíricas
+As bases foram escolhidas pela disponibilidade local, diversidade de escalas e possibilidade de se definir um alvo contínuo ou numérico. As nove primeiras da Tabela 1 compõem o painel principal. As outras três já haviam sido consultadas e permanecem separadas. Os dados são obtidos pelos pacotes Plotly, Statsmodels e scikit-learn (Plotly, 2026, Statsmodels, 2026 e Pedregosa et al., 2011).
+: Tabela 1. Tarefas de regressão e dimensão após a preparação
+! datasets
+: Fonte: elaboração própria. n representa o número de linhas completas e p, o número de atributos. Em STAR, o denominador reúne alunos acima e abaixo da mediana nacional de matemática.
+Em Iris e Wine, retiram-se dos atributos tanto a variável prevista quanto a classe. Em Gapminder utiliza-se o corte de 2007, com população e logaritmo do PIB per capita. Em Fertility, as taxas decenais de 1960 a 2000 explicam a taxa de 2010. O teste separa unidades geográficas e não representa uma previsão em tempo real. Em Cancer, a unidade é o condado e o alvo é uma contagem agregada.
+Em Fair, usam-se seis atributos e omitem-se os dois códigos de ocupação. O motor exige pelo menos 80 linhas de treinamento. Credit e Crime, inicialmente previstas, continham 72 e 51 linhas antes da divisão. Foram substituídas por Iris e Wine antes da agregação dos erros. Reiniciou-se o experimento. O protocolo local registra a alteração e as análises adicionais. Não houve pré-registro público.
+---
+### 4.2 Validação, controles e orçamento
+Cada tarefa é dividida em cinco dobras externas com embaralhamento e semente 2026. Cada linha é prevista exatamente uma vez por método. Na parcela de treinamento de cada dobra, reservam-se 23% para seleção. Retiram-se 22% da parcela restante para diagnosticar os resíduos de um ajuste auxiliar. Cada grafo candidato utiliza toda a parcela de ajuste. Escolhida a estrutura, ela é treinada novamente com todo o treinamento externo. O teste fica fora dessas decisões (Cawley e Talbot, 2010).
+As sementes internas vão de 701 a 705. No controle por reinícios, após os três modelos iniciais, sorteia-se um grafo e realizam-se de uma a três mutações aleatórias por proposta. Esse controle também procura o menor objetivo interno. A comparação com a evolução mede o efeito conjunto da reutilização de estruturas e da mudança na distribuição de propostas.
+Como referências, utilizam-se a média do treino, Ridge, árvore, regressão por vetores de suporte com núcleo radial (SVR), Random Forest (Breiman, 2001), ExtraTrees (Geurts, Ernst e Wehenkel, 2006), boosting por histogramas e XGBoost (Chen e Guestrin, 2016). As florestas têm cem árvores. O XGBoost utiliza cem etapas, profundidade quatro e taxa de aprendizado de 0,08. A SVR fixa padroniza os atributos, ficando sensível à escala da resposta.
+### 4.3 Uma alternativa com o mesmo número de avaliações
+Uma verificação adicional concede à seleção convencional o mesmo corte interno e dezesseis configurações. A penalização da Ridge assume 0,01, 1, 10 ou 100. O parâmetro C da SVR assume 0,1, 1, 10 ou 100. A SVR da grade padroniza também o alvo. No ExtraTrees de cinquenta árvores, o mínimo por folha assume 1, 3, 8 ou 16. No boosting de sessenta etapas, o máximo de folhas assume 3, 7, 15 ou 31.
+Seleciona-se o menor erro quadrático de validação e reajusta-se o vencedor. A grade pode utilizar famílias diferentes das disponíveis ao grafo. A comparação mede uma escolha de uso do orçamento. Somente as comparações entre políticas do Evoformer mantêm a mesma biblioteca de modelos.
+---
+### 4.4 Métricas e inferência
+Somam-se os erros quadráticos das cinco dobras de cada tarefa e divide-se pelo total de linhas antes de tomar a raiz. Para o erro absoluto médio (MAE), somam-se os erros absolutos e divide-se pelo mesmo total. Esse procedimento dá a cada previsão o mesmo peso dentro da tarefa, mesmo quando as dobras têm tamanhos diferentes.
+Uma diferença de uma unidade no erro de uma gorjeta tem significado distinto do mesmo valor na previsão de uma taxa de fecundidade. Por isso, para os métodos A e B, calcula-se em cada tarefa t o logaritmo da razão de seus erros. Com T tarefas, a variação percentual agregada é
+> Δ(A, B) = 100 [exp{Σₜ ln(RMSEₜ,A / RMSEₜ,B) / T} − 1].        (4)
+Um valor negativo favorece A. Cada tarefa tem o mesmo peso. As dobras compartilham linhas de treino, de forma que contar cada uma como evidência independente inflaria a amostra. Adota-se a tarefa como unidade de comparação (Demšar, 2006).
+Os quatro contrastes principais avaliam a conexão residual compartilhada, o uso de grafos anteriores, a inclusão do diagnóstico no bandit e o conteúdo informativo desse diagnóstico frente ao placebo. Enumeram-se as 512 inversões de sinais dos nove logaritmos. O valor p bilateral é a fração em que o módulo da soma é pelo menos tão grande quanto o observado. Aplica-se a correção de Holm (1979) à família de quatro testes, com nível de 5%.
+Os valores convencionais da Tabela 2 e os testes de sensibilidade têm finalidade descritiva. Não se realizaram testes adicionais de superioridade entre os vinte métodos.
+A interpretação exata depende da invariância conjunta sob as inversões de sinal na hipótese nula. A independência entre tarefas e a simetria das diferenças são hipóteses fortes para um conjunto de conveniência. Os intervalos percentis de 95% reamostram as nove tarefas com reposição dez mil vezes. Eles descrevem a incerteza associada à composição do painel e não abrangem todas as fontes de variação do treinamento.
+A primeira etapa totaliza 1.710 avaliações externas na rodada principal e 1.395 nas verificações adicionais. O total de 3.105 corresponde a combinações de tarefa, divisão e procedimento. Os 10.800 candidatos internos da rodada principal são contabilizados separadamente.
+---
+## 5 Resultados
+### 5.1 Qual foi a melhor utilização das dezesseis avaliações?
+A grade convencional apresentou o menor RMSE relativo agregado. A composição paralela com apenas duas previsões ficou próxima, com uma diferença de 0,23% em relação à grade. A busca calibrada com dezesseis avaliações teve erro 3,57% superior ao da grade, 1,32% superior ao da Ridge e 3,76% inferior ao do ExtraTrees.
+: Tabela 2. Desempenho nas nove bases novas, ordenado pelo RMSE relativo
+! ranking
+: Fonte: elaboração própria. RMSE e MAE são médias geométricas das razões em relação à Ridge. A posição é a média das classificações por base. CPU é a mediana, entre tarefas, do tempo médio por dobra, incluindo ajuste, seleção quando aplicável e previsão.
+A grade escolheu Ridge em 17 das 45 dobras, ExtraTrees em 14, SVR em 11 e boosting em três. A seleção utilizou, portanto, todas as famílias disponíveis. O algoritmo vencedor em cada base também variou. A floresta aleatória obteve o menor RMSE em Iris e Carshare. Em STAR, a menor perda foi da Ridge.
+As posições médias da estrutura paralela e da compartilhada coincidiram, apesar da diferença no RMSE relativo. A posição registra a ordem de chegada. A razão também incorpora o tamanho da diferença, que pode ser relevante mesmo quando a ordem muda em poucas tarefas.
+---
+### 5.2 O efeito de cada intervenção
+Mantendo a regressão e a árvore, a composição compartilhada venceu em cinco das nove bases e elevou em 0,74% a média geométrica do RMSE relativo. Voltando à pergunta inicial, uma correção pode ajudar com frequência e ainda assim gerar perdas maiores quando falha.
+: Figura 2. Variação do RMSE e intervalos percentis de 95% por tarefa reamostrada
+! forest
+: Fonte: elaboração própria. O ponto representa a estimativa agregada e a linha horizontal, o intervalo de bootstrap. Valores à esquerda de zero favorecem o primeiro método.
+A evolução sem orientação superou os reinícios em duas tarefas. O acréscimo médio de 0,40% é pequeno perante a dispersão. A política calibrada venceu o bandit em seis tarefas e o placebo em seis. A redução média de 1,61% frente ao placebo foi o maior efeito favorável entre os quatro contrastes.
+: Tabela 3. Inversões de sinal e correção para quatro comparações
+! tests
+: Fonte: elaboração própria. Vitórias contam tarefas com RMSE estritamente inferior. Não houve empates. Os valores p são bilaterais.
+Mesmo o contraste com menor valor p ajustado, de 0,672, não sustenta rejeição a 5%. Tampouco se demonstrou equivalência. Para isso seria necessário definir de antemão qual diferença seria pequena o bastante para ser irrelevante na aplicação.
+---
+### 5.3 Em quais problemas a orientação ajudou?
+: Figura 3. Diferença percentual de RMSE por tarefa e intervenção
+! tasks
+: Fonte: elaboração própria. Cada célula compara o método da primeira linha do cabeçalho com o da segunda. Tons mais escuros indicam perdas maiores. A escala de cinza satura em ±10%. Os valores impressos preservam a magnitude.
+Em Iris, a busca calibrada superou o placebo e perdeu para o bandit. Um resultado desse tipo pode ocorrer se a recomendação aleatória deslocar uma escolha que o bandit já faria corretamente. A comparação com o placebo, isoladamente, seria insuficiente para recomendar o diagnóstico.
+Em Cancer, a busca calibrada alcançou RMSE de 13,08, contra 13,41 do bandit. A Ridge isolada obteve 13,05. Uma melhora dentro da busca pode, portanto, recuperar parte do desempenho que já estava disponível em uma solução de um único nó.
+Em Carshare, a combinação paralela reduziu o erro da Ridge de 585,60 para 550,16 horas. O ExtraTrees obteve 527,10. Nesse caso, as coordenadas geográficas parecem favorecer divisões locais do espaço. Para avaliar a transferência a uma região inteiramente nova, seria necessário reservar áreas geográficas completas.
+---
+### 5.4 Custo e evolução das estruturas
+: Figura 4. Desempenho e tempo de CPU da política calibrada
+! budget
+: Fonte: elaboração própria. A ordenada à esquerda mostra a razão em relação à Ridge. O eixo vertical foi ampliado para tornar visíveis as diferenças pequenas. O tempo inclui a busca e o reajuste final.
+Ao passar de oito para dezesseis candidatos, o RMSE relativo caiu de 1,0306 para 1,0132. Ao dobrar novamente o orçamento, subiu para 1,0161. A última ampliação elevou o tempo de CPU de 173,0 para 405,2 milissegundos. Avaliar mais estruturas amplia as oportunidades de encontrar uma solução melhor na validação interna, inclusive por acaso.
+: Figura 5. Tamanho dos grafos finais e frequência de orientação positiva
+! nodes
+: Fonte: elaboração própria. Em preto, a política calibrada. Em cinza, seu placebo. Cada tarefa reúne cinco buscas de dezesseis candidatos e vinte diagnósticos.
+A busca calibrada selecionou mais de um nó em 35 das 45 dobras. O diagnóstico teve peso positivo em 61 de 180 ocasiões, contra 26 no placebo. O aumento de ativações demonstra sensibilidade à associação com os atributos. A ativação permite uma recomendação, mas a proposta ainda pode coincidir com a escolha original ou perder na validação.
+---
+### 5.5 Robustez às divisões e à extrapolação
+As divisões A, B e C utilizam as sementes externas 2026, 2027 e 2028. As sementes internas foram mantidas. Na quarta divisão, ordenaram-se as linhas pelo primeiro atributo e separaram-se cinco blocos contíguos de tamanho aproximadamente igual. Os blocos extremos exigem prever em faixas pouco representadas no treinamento. Empates podem atravessar as fronteiras.
+: Figura 6. Sensibilidade dos contrastes à construção das dobras
+! robust
+: Fonte: elaboração própria. Diferenças percentuais de RMSE, com a mesma convenção da Figura 3. As linhas B, C e Blocos são verificações exploratórias sobre as mesmas nove bases.
+A mudança de partição inverteu o sinal da comparação entre a política calibrada e o bandit. A redução de 0,31% em A passou a um aumento de 1,55% em B e de 0,11% em C. Já a grade convencional apresentou erro agregado menor que o da busca calibrada nas quatro divisões. A diferença atingiu 11,12% no teste por blocos.
+O resultado aparentemente mais favorável à evolução surgiu no teste por blocos. Seu erro foi 12,73% menor que o dos reinícios. Em Cancer, a razão entre os dois erros foi de apenas 0,357. Ao excluir essa base, o ganho do painel cai para 2,43%. Na divisão B, a mesma exclusão reduz o ganho de 6,67% para 0,65%.
+Essa análise de influência foi motivada pela inspeção dos resultados. A base permanece nas estimativas principais. O exercício mostra quanto da vantagem depende de uma única tarefa e evita tratar as três repetições como novas bases independentes.
+---
+### 5.6 O que muda quando se conhece a função geradora?
+As seis simulações têm seiscentas linhas e oito atributos. Em cinco delas, os atributos e o ruído ε são normais padrão independentes. Utilizam-se os mesmos sorteios para isolar mudanças na função. A tarefa linear prevê 2x₁ − x₂ + 0,3ε. A de limiar troca o sinal de x₂ conforme o sinal de x₁ e adiciona 0,2ε. A de ruído prevê ε. Curva utiliza sen(2x₁) + x₂² + 0,3ε e Produto utiliza x₁x₂ + 0,2ε. Friedman 1 emprega o gerador do scikit-learn com ruído de desvio padrão unitário (Friedman, 1991).
+: Figura 7. Interações e não linearidades nas tarefas sintéticas
+! sim
+: Fonte: elaboração própria. Variação percentual de RMSE. A última coluna usa ExtraTrees como referência. A tarefa Ruido contém apenas ruído independente. A saturação do cinza segue a Figura 3.
+Nas simulações, a estrutura compartilhada reduziu o erro agregado da paralela em 6,12%. Em Friedman, os erros foram 1,9002 e 2,5116, respectivamente. Em Curva, o erro aumentou de 0,7104 para 0,8231. A existência de não linearidade, por si só, não permite decidir qual das duas estruturas utilizar.
+O erro da busca calibrada foi 33,25% maior que o do ExtraTrees no conjunto sintético. Em Produto, o ganho de usar um conjunto de árvores foi particularmente expressivo. Nas três bases retomadas, a política calibrada apresentou erro 1,41% menor que o bandit. As diferenças de configuração e particionamento impedem tratar essa última comparação como replicação exata do piloto.
+---
+## 6 Ganho marginal sob o mesmo orçamento de CPU
+### 6.1 Quanto vale modificar um grafo?
+Suponha que uma modificação reduza o erro quadrático médio de 100 para 96. Em outra parte da busca, uma segunda alteração reduz o erro de 90 para 89. A primeira apresenta ganho maior. A segunda produz a melhor previsão. Se as duas custarem o mesmo, dar crédito ao primeiro operador e manter o segundo grafo como líder são decisões compatíveis.
+A versão 3.7 do Evoformer separa essas decisões. Para cada observação i da validação interna, sejam pᵢ a previsão do grafo de origem, cᵢ a do candidato e yᵢ o valor observado. Definem-se o resíduo rᵢ = yᵢ − pᵢ e a alteração dᵢ = cᵢ − pᵢ. A equação (1) permite medir a contribuição da modificação inteira, inclusive quando vários nós mudam de uma vez.
+> gᵢ = (yᵢ − pᵢ)² − (yᵢ − cᵢ)² = 2rᵢdᵢ − dᵢ².                 (5)
+Calculam-se a média G dos ganhos e seu erro padrão amostral E, dado pelo desvio padrão dos ganhos dividido pela raiz do número de observações. Se V é a variância do alvo na parcela de ajuste e t o tempo de CPU em segundos gasto para avaliar o candidato, o operador recebe a recompensa
+> R = tanh[máx{0, (G − E) / (V × máx{t, 0,005})}].             (6)
+Subtrair E reduz o crédito de melhorias concentradas em poucas linhas. A divisão por V torna a comparação menos dependente da unidade do alvo. O piso de cinco milissegundos reduz a vantagem de acertos no cache. A tangente hiperbólica limita a influência de ganhos extremos. Esses parâmetros são escolhas de projeto. A recompensa altera as tentativas seguintes do bandit, sem exigir que o candidato seja escolhido.
+### 6.2 Quando trocar o líder?
+O filtro recalcula os ganhos da equação (5) tomando o líder como referência. A troca exige ganho médio superior a um erro padrão e melhora do objetivo penalizado superior a 0,0001. Como a validação é reutilizada, o desconto funciona como regra heurística. Ele não fornece um intervalo de confiança para cada troca. O crédito avalia o efeito conjunto da proposta relativa ao grafo de origem, sem atribuir causalidade a um nó isolado.
+---
+### 6.3 Dados e comparação por tempo
+A extensão compara a política calibrada anterior, o crédito da equação (6) isolado, o filtro isolado e a combinação dos dois. Os quatro procedimentos partem da mesma biblioteca e utilizam o mesmo diagnóstico. Uma quinta política percorre uma grade de Ridge, boosting por histogramas e ExtraTrees. Usam-se cinco dobras externas e uma validação interna de 23% do treinamento em cada dobra. O conjunto de dados e as partições são comuns aos métodos desta etapa.
+As quatro bases empíricas foram lidas do Statsmodels (2026). RAND contém 20.190 registros de 5.912 pessoas, sete atributos e a contagem de consultas. Utilizou-se a versão com identificador individual para impedir que a mesma pessoa aparecesse no treino e no teste externos. A divisão interna ainda separa linhas, o que pode favorecer a seleção de estruturas sensíveis à repetição de indivíduos.
+Fair reaparece com 6.366 registros e seis atributos. Cattaneo utiliza 4.642 observações e nove atributos para prever o peso ao nascer (StataCorp, 2023). RACD contém 3.629 registros e dez atributos, tendo o número de consultas como alvo. São exercícios de previsão, sem interpretação clínica ou causal. Fair e uma amostra de RAND já haviam sido consultadas no projeto.
+No painel sintético, Friedman 1 utiliza 12 mil linhas e dezesseis atributos. Curva e Interação repetem as funções da seção 5.6 com 16 mil e 24 mil linhas, respectivamente, e ruído de desvio padrão 0,3. Híbrida utiliza 40 mil linhas e alvo 3x₁ − 2x₂ + 1,5 I(x₃ > 0) + sen(x₄) + 0,3ε. As três últimas têm doze atributos normais padrão independentes.
+### 6.4 O que entra no orçamento?
+Em cada execução, observou-se o melhor modelo disponível após um e três segundos de CPU de processo. O relógio inclui divisão interna, diagnóstico, propostas, ajuste, validação e seleção. Não há reajuste posterior. O carregamento dos dados, a separação externa e a previsão de teste ficam fora da conta. Essa mudança impede comparar diretamente os níveis de erro com os da primeira etapa.
+Na simulação Friedman, o motor recusou 23 expansões polinomiais acima do limite de atributos. O custo das propostas recusadas entrou no relógio.
+O corte é de elegibilidade. Uma operação iniciada antes do limite pode terminar depois dele, mas seu resultado fica excluído daquele corte. Na rodada principal, a mediana do consumo efetivo ao encerrar a trajetória foi de 3,078 s e o máximo, de 3,968 s. A regra iguala a janela disponível para produzir a solução, sem impor uma interrupção física ao processo.
+---
+### 6.5 Resultados com três segundos de CPU
+: Tabela 4. RMSE por tarefa, nas unidades originais da variável prevista
+! cpu
+: Fonte: elaboração própria. Original indica a política calibrada da versão 3.6 no novo protocolo. Conjunta usa crédito e filtro. O primeiro bloco contém bases empíricas e o segundo, funções sintéticas.
+O resultado em Fair ilustra a importância de distinguir frequência e magnitude. A diferença entre os erros de 2,13481 e 2,13466 favorece a política conjunta por uma margem muito pequena. Em RACD, a perda é maior. Apesar de vencer em três bases empíricas, a combinação elevou o RMSE relativo agregado em 0,038% e o MAE em 0,071%.
+: Figura 8. Contribuição dos mecanismos frente à política original em três segundos
+! components
+: Fonte: elaboração própria. Variações percentuais das médias geométricas das razões de RMSE. Os eixos têm escalas diferentes. Valores negativos favorecem a modificação.
+Nas bases empíricas, o filtro isolado reduziu o RMSE em 0,276%. O crédito isolado aumentou o erro em 0,064%. Nas simulações, o crédito reduziu o erro em 3,73% e o filtro o elevou em 5,01%. A combinação elevou o erro em 1,68%. Alterar quais grafos sobrevivem também altera quais operações o algoritmo pode testar depois.
+A grade convencional teve erro 1,17% maior nas bases empíricas e 34,33% menor nas simulações, sempre em relação à política original. O acesso a ensembles de árvores altera substancialmente a comparação. Igualar o relógio mantém diferenças na capacidade das bibliotecas.
+---
+### 6.6 Sensibilidade ao relógio e à seleção de operadores
+A extensão compreende duzentas trajetórias e quatrocentas avaliações externas. Repetiram-se quarenta trajetórias nas quatro bases empíricas, preservando partições e sementes da política original e da conjunta. Os dois cortes por trajetória são dependentes e as oitenta avaliações da repetição medem sensibilidade à execução.
+: Figura 9. Variação do RMSE da política conjunta frente à original
+! timing
+: Fonte: elaboração própria. Círculos indicam a rodada principal e quadrados, a repetição. As sementes coincidem, mas o número de candidatos concluídos e as recompensas por segundo podem mudar.
+Com um segundo, o ganho médio foi de 0,039% na primeira execução e 0,046% na segunda. Com três segundos, a perda de 0,038% passou a um ganho de 0,113%. A mudança de sinal desaconselha afirmar superioridade estável.
+: Figura 10. Alterações com crédito positivo e alterações que substituíram o líder
+! operators
+: Fonte: elaboração própria. Percentuais das propostas avaliadas até três segundos na política conjunta, excluídos os três modelos iniciais. A linha pontilhada separa os dois painéis.
+De 2.158 alterações, 288 receberam crédito positivo e 98 substituíram o líder. Em 194 casos houve crédito sem substituição. Em quatro, houve substituição sem crédito. O aparente paradoxo desaparece quando se observa que o operador é avaliado contra o grafo de origem e o candidato disputa o posto com o líder.
+---
+## 7 Controle adaptativo da evolução
+### 7.1 Em que momento vale a pena mudar de política?
+O resultado da seção 6 levanta uma questão. Se o crédito por segundo favoreceu uma classe de problemas e o filtro foi mais útil em outra, seria possível identificar durante a própria busca quando utilizar cada mecanismo? O que se observa nesse momento é o histórico de validação dos grafos já avaliados. O erro das propostas futuras permanece desconhecido.
+DaCosta et al. (2008) distinguem a atribuição de crédito aos operadores da regra que adapta sua seleção. No Evoformer, o bandit distribui tentativas entre operadores. O controlador introduzido na versão 3.8 decide qual recompensa o bandit receberá e se a troca do líder exigirá o filtro pareado. As duas decisões são tomadas antes do ajuste da proposta atual.
+O controlador guarda as últimas doze alterações concluídas. As quatro primeiras utilizam a política original. Os três modelos iniciais ficam fora da janela. Cada alteração fornece seu custo t, o ganho descontado em relação ao grafo de origem e a diferença de erro quadrático em relação ao líder anterior. Sejam m a mediana dos custos com piso de 5 ms, B o tempo restante e L = B/m uma aproximação do número de avaliações ainda possíveis.
+### 7.2 Duas decisões independentes
+Ativa-se o crédito marginal se pelo menos uma alteração recente obteve ganho superior ao próprio erro padrão e se uma de duas condições adicionais ocorrer. O custo máximo deve atingir 1,75 vez a mediana ou a estimativa L deve ser de no máximo oito avaliações. A primeira condição dá mais importância ao custo quando há grande dispersão. A segunda procura aproveitar as poucas tentativas restantes.
+O filtro é acionado quando, em pelo menos metade da janela, a diferença absoluta frente ao líder ficou dentro de um erro padrão, ou quando L é no máximo quatro. A hipótese é que uma troca duvidosa perto do fim deixe pouco tempo para recuperar a solução anterior. O controle pode ativar as duas regras, uma delas ou nenhuma.
+Os limiares foram fixados antes de agregar os resultados desta etapa. Trata-se de uma regra explícita de adaptação durante a execução. Não houve treinamento de uma rede controladora nem escolha da política pelo nome da base. A memória do bandit é preservada nas trocas, de modo que recompensas de escalas distintas podem influenciar decisões posteriores.
+---
+### 7.3 Seis bases reais de maior dimensão
+O painel adicional utiliza seis bases ainda não empregadas nas etapas anteriores, distribuídas no pacote Rdatasets (2026). Após a seleção das colunas e a retirada de linhas incompletas, restaram 606.080 registros. Cada problema continua recebendo o mesmo peso no agregado.
+: Tabela 5. Dados e regras de separação externa na extensão adaptativa
+! bases38
+: Fonte: elaboração própria. n conta linhas utilizáveis e p indica o número de atributos após codificação. No painel de voos, 77.911 observações do primeiro trimestre servem apenas ao treino inicial.
+Em Diamonds, utilizam-se peso e medidas físicas, sem as classes de corte, cor ou pureza. Em Movies, entram ano, duração e indicadores de gênero. A distribuição das notas dos usuários foi excluída porque permite reconstruir a variável prevista. Em CPS, os atributos são idade, escolaridade, gênero e região. Os dois últimos são codificados por indicadores. O resultado descreve associações salariais e não deve ser usado para decidir remunerações individuais.
+Em Scorecard, as três divisões mantêm cada faculdade em apenas um grupo de teste. As contagens de pessoas com e sem trabalho são contemporâneas ao rendimento. O exercício estima resultados entre instituições, sem pretensão de antecipar a divulgação desses dados. Em InstEval, os alunos são separados por grupo, mas um professor pode aparecer em mais de uma divisão. Trata-se a escala ordinal de avaliação como uma resposta numérica.
+Na base Flights, foram removidas 9.430 linhas sem os campos necessários. Para cada trimestre a partir do segundo de 2013, treinou-se com os trimestres anteriores. O atraso de partida já é conhecido no momento da previsão. Não entram a hora efetiva de chegada nem a duração observada do voo.
+Os seis procedimentos utilizam a mesma divisão externa e uma validação aleatória interna de 23%. O corte cronológico e os agrupamentos valem para o teste externo. A validação interna pode, portanto, subestimar a dificuldade de prever para grupos ou períodos novos.
+---
+### 7.4 Resultados com até doze segundos
+Foram executadas 108 trajetórias, com seis procedimentos, seis bases e três divisões. Cada uma forneceu previsões aos 5, 8 e 12 segundos. Apenas candidatos já concluídos podiam ser selecionados, sem reajuste posterior. A mediana de CPU consumida até a parada foi de 12,084 s e o máximo de 13,075 s. O excesso não conferiu elegibilidade aos candidatos tardios.
+Os cinco procedimentos evolutivos usam o mesmo repertório e limites de seis nós e quinze ajustes estimados por grafo, reduzidos para conter o custo em amostras maiores. A grade externa começa com Ridge e varia o tamanho das árvores e o número de iterações do boosting por histogramas. A mudança na grade e nos limites impede uma comparação direta de níveis com a seção 6.
+: Tabela 6. RMSE por base e política aos doze segundos
+! adaptive
+: Fonte: elaboração própria. Conjunta mantém crédito e filtro permanentemente ativos. A adaptação escolhe entre os quatro modos evolutivos. As razões são calculadas antes do arredondamento.
+: Figura 11. Trajetória do erro relativo à política original
+! lines38
+: Fonte: elaboração própria. Os três cortes pertencem às mesmas trajetórias. No painel ampliado, a escala vertical permite distinguir as três políticas com diferenças inferiores a 0,5%.
+A política adaptativa reduziu o RMSE em 0,260% aos cinco segundos e 0,181% aos oito. Aos doze, o RMSE aumentou 0,057% e o MAE, 0,280%. A grade obteve o menor erro agregado, com redução de 5,24% frente à original. Não se identifica vantagem sustentada da mudança de política.
+---
+### 7.5 Quando o controlador mudou de decisão?
+: Figura 12. Frequência dos modos de operação por base
+! states38
+: Fonte: elaboração própria. O denominador inclui as alterações elegíveis até doze segundos, após os três modelos iniciais. Rótulos de segmentos menores que 7% foram omitidos.
+Em 1.645 alterações, ocorreram 171 mudanças de modo e 69 trocas de líder. O crédito isolado foi usado 908 vezes. A política conjunta apareceu em 320 das 492 alterações de InstEval e em apenas 3 das 308 de Diamonds. As decisões variaram entre bases, mas essa variação não assegurou a escolha do modo mais eficiente.
+: Figura 13. Prazos anunciados de seis e doze segundos
+! sensitivity38
+: Fonte: elaboração própria. Cada ponto compara o controle adaptativo à política original no mesmo prazo. Valores negativos favorecem a adaptação. A posição representa o erro agregado das três divisões.
+A verificação secundária anunciou seis segundos desde o início. As 36 novas trajetórias produziram aumento agregado de 0,021% no RMSE. O resultado difere da leitura intermediária de uma busca mais longa. A carga de execução também variou, o que impede atribuir toda a diferença ao prazo informado.
+Aos doze segundos, a política adaptativa venceu em três bases, empatou em CPS e perdeu nas outras duas. Excluir uma base por vez deslocou a variação agregada de −0,170% a +0,313%. Esses extremos medem sensibilidade à composição da amostra.
+---
+### 7.6 Replicação em nove bases reais e janelas de busca mais longas
+Um painel adicional de seis bases (Schools, Housing, Hitters, College, Computers e Auto) com 54 trajetórias indicou redução de RMSE de 1,91% frente à política original e de 2,98% frente à grade na janela de dez segundos. O resultado motivou uma replicação de maior duração, acrescentando Ames, Airfare e Taxi. Não utilizamos os resultados do painel como preditores, nem alteramos a política em função das respostas de teste.
+Foram planejadas três partições externas por base, três sementes em cada partição e três procedimentos: original, adaptativa e grade Ridge/HistGradientBoosting. Schools utiliza agrupamento por condado; Ames por bairro; Airfare por rota. Auto, Computers e Taxi têm partições temporais crescentes; as restantes utilizam três dobras. Taxi tem alvo binário (gorjeta registrada sim/não) codificado como 1/0; o erro quadrático não representa previsão de valor monetário nem assegura calibração.
+As 243 trajetórias produziram 972 janelas elegíveis, em 10, 30, 90 e 180 segundos de CPU. Em cada uma, o último campeão interno concluído antes do corte é avaliado no teste externo. As janelas e sementes não são novas bases independentes. Combinamos a soma de erros quadráticos e as contagens dentro de tarefa e calculamos a média geométrica das razões de RMSE com peso igual para as nove tarefas.
+A auditoria revelou que, embora o limite CPU solicitado fosse 180 segundos, a configuração de crescimento preservava uma guarda padrão de 90 segundos de relógio de parede nas duas buscas evolutivas. A grade não tinha essa mesma guarda. Portanto, o resultado não equivale a uma comparação que obrigue os três procedimentos a utilizar 180 segundos CPU.
+: Figura 14. Erro relativo da adaptação em nove tarefas e quatro janelas de elegibilidade.
+! novas_bases_longas
+: Fonte: elaboração própria. As bandas correspondem aos extremos de omissão de uma tarefa, não a intervalos de confiança. Menor é melhor.
+---
+### 7.7 O prazo maior não produziu vantagem sustentada
+A adaptação apresentou diferença de -1,65% em relação à original aos dez segundos e +1,02% aos 180 segundos; frente à grade, o erro aos 180 segundos foi +3,78%. Venceu 2 de nove tarefas frente à original e 2 frente à grade. A omissão de uma tarefa por vez manteve a razão frente à original de 1,006 a 1,015 na janela longa.
+A diferença entre os limites declarados e o tempo de atividade efetivo é importante. As medianas de CPU das buscas original e adaptativa foram 90,0 e 90,0 segundos, ante 180,5 na grade. Não houve nova troca de campeão em nenhuma das 81 células de cada braço evolutivo entre 90 e 180 segundos. Logo, a coincidência dos resultados nessas janelas não demonstra que o algoritmo deixou de se beneficiar de mais tempo disponível.
+Na adaptação, 30 das 81 células apresentaram queda no erro externo de dez a 30 segundos e 32 tiveram aumento. De 30 a 90 segundos foram 19 quedas e 14 aumentos. A escolha de campeão é feita pelo objetivo interno, não por erro de teste; novas substituições podem favorecer o ajuste ao conjunto interno sem reduzir o erro externo (Cawley e Talbot, 2010).
+Os recibos registraram 171.232 eventos de decisão adaptativa, 6.875 com crédito e 10.746 com filtro, admitindo sobreposição. São eventos sucessivos, não amostras independentes. A mediana do último campeão foi 25,6 segundos, contra 15,6 na original. Isso mostra que a política altera a dinâmica de busca, não que suas alterações causam melhora externa.
+Todos os 243 recibos foram validados por hashes das partições, sementes, número de observações, janelas e finitude dos erros. A primeira execução foi interrompida pela conversão textual de Taxi; corrigimos a codificação antes de qualquer recibo Taxi, preservando os 27 recibos anteriores. O estudo não deve ser descrito como execução ininterrupta.
+---
+### 7.8 Controle adicional da guarda de tempo
+Para verificar a sensibilidade à guarda de relógio, realizamos uma segunda bateria que preserva os dados, as partições, os hiperparâmetros e a primeira semente de cada dobra. A única mudança nas duas buscas evolutivas é o aumento explícito da guarda de relógio de parede para 600 segundos, mantendo 180 segundos de CPU e os tetos de avaliações e rodadas. Reexecutamos a grade no mesmo protocolo. As 81 trajetórias do complemento não são agrupadas com as 243 anteriores.
+Na janela de 180 segundos, a diferença de RMSE da adaptativa foi +2,07% frente à original e +4,32% frente à grade, com 2 e 2 vitórias nas nove bases. As medianas de tempo CPU foram 146,2, 169,5 e 180,6 segundos, respectivamente. Os tetos de quantidade de avaliações permitem encerramento antes do teto CPU. A elegibilidade é medida pelo instante de conclusão do candidato; não implica uma garantia estrita de retorno dentro do orçamento.
+: Figura 15. Comparação adicional com guarda de parede de 600 segundos e teto de CPU de 180 segundos.
+! extensao_guarda
+: Fonte: elaboração própria. Uma repetição de três dobras por tarefa. Não somar os dois painéis como replicações independentes.
+A comparação evidencia a distinção entre tempo anunciado, trabalho realizado e qualidade obtida. A disponibilidade de mais tempo não assegura que a seleção do procedimento evolutivo supere as referências. Uma avaliação futura deve comparar uma política de interrupção baseada na estabilidade da validação com uma estratégia convencional sob a mesma regra de fim de busca.
+---
+## 8 Discussão
+### 8.1 Por que o diagnóstico pode funcionar e a busca falhar?
+Considere uma relação em que o erro seja aproximadamente o produto de duas variáveis independentes e centradas. Fixada a primeira, a média da segunda continua igual a zero. Logo, a esperança condicional desse produto dada apenas a primeira variável também é zero. O mesmo vale ao inverter os papéis. Um diagnóstico que procure discrepâncias médias em cada variável separadamente pode deixar passar uma interação perfeitamente previsível pelo par.
+Esse exemplo ajuda a interpretar o alcance do viés adotado. O Evoformer procura associações lineares, quadráticas e diferenças entre metades da amostra. Uma relação puramente multiplicativa pode aparecer nos resíduos estimados por variação amostral ou pelo ajuste imperfeito do modelo anterior. Detectá-la dessa forma não garante que o operador recomendado explore a interação correta.
+### 8.2 O custo de escolher uma conexão
+A equação (1) fornece um critério mais próximo da decisão de alterar o grafo. Para duas correções candidatas, interessa estimar quanto cada uma reduz o erro em observações que não participaram de seu ajuste. Na seção 6, a média de 2rd − d² foi comparada ao custo de avaliar a proposta, incluindo o reaproveitamento de cálculos anteriores. O tempo medido, portanto, depende da ordem em que o algoritmo visita as estruturas. Uma operação pode parecer barata porque parte de seus componentes já estava disponível.
+A grade convencional e a estrutura paralela chegaram a erros próximos com custos bastante diferentes. A paralela utilizou 8,6 milissegundos, frente a 235,8 da grade. Para uma aplicação que reajusta o modelo com frequência, essa diferença pode justificar começar pela estrutura fixa. A recomendação depende das dimensões estudadas e da velocidade relativa das implementações.
+### 8.3 A influência de uma única divisão
+No painel maior, a combinação fixa reduziu o RMSE em 4,49% frente à original. Sem Diamonds, o resultado passou a uma perda de 0,59%. Na primeira divisão dessa base, o erro da original foi de 2.588,10 dólares, contra 1.375,50 da conjunta. Nas outras duas, ambos os erros ficaram próximos de 1.380 dólares. Duas medidas físicas apresentaram máximos de teste acima dos máximos de treino na primeira divisão. Essa observação justifica investigar a extrapolação dos modelos, mas não identifica a causa da diferença.
+A análise foi motivada pela inspeção dos resultados. Mantiveram-se todas as observações. A redução da grade frente à original também caiu de 5,24% para 0,057% ao retirar Diamonds.
+---
+### 8.4 Limitações
+As nove bases da primeira ampliação têm de 142 a 944 observações e no máximo doze atributos. A amostra reúne tarefas acessíveis, de dimensões modestas e sem texto ou imagem. Iris e Wine foram adaptadas para regressão. A proximidade espacial em Carshare e a dependência entre países ou regiões em Fertility restringem a interpretação das divisões aleatórias. Os dados agregados de saúde servem unicamente à comparação de algoritmos.
+Na primeira etapa, a contagem de candidatos não equaliza o tempo nem o número de ajustes internos. A grade oferece modelos indisponíveis à busca. O placebo altera a frequência de ativação e o caminho seguido pelo gerador aleatório. A comparação com reinícios altera também a distribuição das propostas. As diferenças observadas devem ser atribuídas aos procedimentos completos avaliados. O estudo não mede o efeito causal isolado de cada ligação.
+## 9 Considerações finais
+A primeira pergunta era se valia a pena aproveitar uma previsão já disponível para corrigir o erro da regressão. Nas tarefas sintéticas, a resposta foi favorável à correção compartilhada em média. Nas nove bases adicionais, o efeito mudou de sinal e a estrutura paralela apresentou menor erro agregado.
+A segunda pergunta era se os resíduos permitiriam encontrar uma estrutura melhor. A política calibrada ativou o diagnóstico com maior frequência do que o placebo, mas o ganho frente ao bandit mudou de sinal com a partição. Para as aplicações avaliadas, a evidência favorece manter uma estrutura simples e uma seleção convencional como referências antes de investir em uma busca mais longa.
+O controlador alterou a política ao longo das buscas, com predominância do crédito isolado. O ganho inicial desapareceu aos doze segundos. Nas seis bases maiores, a evidência não justifica substituir a política original pelo controlador como padrão. A replicação adicional de nove bases com 243 trajetórias e o complemento de 81 com guarda de parede ampliada também não sustentam a substituição da política original: os resultados dependem da janela e da tarefa. A próxima etapa deve testar se a estabilidade da previsão em mais de uma divisão interna antecipa a utilidade de uma troca, em vez de escolher a política pelo resultado de teste. A dimensionalidade continua baixa, mesmo nas amostras com mais linhas.
+## Disponibilidade e transparência
+~ O repositório acompanhante reúne código, registros por dobra, geradores de figuras e o protocolo local. Os dados são lidos dos pacotes originais. Ferramentas de inteligência artificial auxiliaram na programação, execução, análise e redação. Manuscrito de trabalho, sem revisão por pares.
+---
+## Referências
+~ BERGSTRA, J.; BENGIO, Y. Random search for hyper-parameter optimization. Journal of Machine Learning Research, v. 13, p. 281–305, 2012. Disponível em: https://www.jmlr.org/papers/v13/bergstra12a.html. Acesso em: 25 dez. 2026.
+~ BREIMAN, L. Random forests. Machine Learning, v. 45, p. 5–32, 2001. DOI: 10.1023/A:1010933404324.
+~ CAWLEY, G. C.; TALBOT, N. L. C. On over-fitting in model selection and subsequent selection bias in performance evaluation. Journal of Machine Learning Research, v. 11, p. 2079–2107, 2010. Disponível em: https://www.jmlr.org/papers/v11/cawley10a.html. Acesso em: 25 dez. 2026.
+~ CHEN, T.; GUESTRIN, C. XGBoost: a scalable tree boosting system. In: ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 22., 2016. Proceedings [...]. New York: ACM, 2016. p. 785–794. DOI: 10.1145/2939672.2939785.
+~ DACOSTA, L.; FIALHO, Á.; SCHOENAUER, M.; SEBAG, M. Adaptive operator selection with dynamic multi-armed bandits. In: Genetic and Evolutionary Computation Conference, 2008. INRIA, 2008. Identificador: inria-00278542.
+~ DEMŠAR, J. Statistical comparisons of classifiers over multiple data sets. Journal of Machine Learning Research, v. 7, p. 1–30, 2006. Disponível em: https://www.jmlr.org/papers/v7/demsar06a.html. Acesso em: 25 dez. 2026.
+~ FRIEDMAN, J. H. Multivariate adaptive regression splines. The Annals of Statistics, v. 19, n. 1, p. 1–67, 1991. DOI: 10.1214/aos/1176347963.
+~ GEURTS, P.; ERNST, D.; WEHENKEL, L. Extremely randomized trees. Machine Learning, v. 63, p. 3–42, 2006. DOI: 10.1007/s10994-006-6226-1.
+~ HERNANDEZ, J. G.; SAINI, A. K.; GHOSH, A.; MOORE, J. H. The tree-based pipeline optimization tool: tackling biomedical research problems with genetic programming and automated machine learning. Patterns, v. 6, n. 7, 101314, 2025. DOI: 10.1016/j.patter.2025.101314.
+~ HOERL, A. E.; KENNARD, R. W. Ridge regression: biased estimation for nonorthogonal problems. Technometrics, v. 12, n. 1, p. 55–67, 1970. DOI: 10.1080/00401706.1970.10488634.
+~ HOLM, S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics, v. 6, n. 2, p. 65–70, 1979.
+~ JUMPER, J. et al. Highly accurate protein structure prediction with AlphaFold. Nature, v. 596, p. 583–589, 2021. DOI: 10.1038/s41586-021-03819-2.
+~ PEDREGOSA, F. et al. Scikit-learn: machine learning in Python. Journal of Machine Learning Research, v. 12, p. 2825–2830, 2011. Disponível em: https://www.jmlr.org/papers/v12/pedregosa11a.html. Acesso em: 25 dez. 2026.
+~ PHIPSON, B.; SMYTH, G. K. Permutation P-values should never be zero: calculating exact P-values when permutations are randomly drawn. Statistical Applications in Genetics and Molecular Biology, v. 9, n. 1, art. 39, 2010. DOI: 10.2202/1544-6115.1585.
+~ PLOTLY. Plotly Express data package. Documentação on-line, 2026. Disponível em: https://plotly.com/python-api-reference/generated/plotly.express.data.html. Acesso em: 25 dez. 2026.
+~ RDATASETS. Collection of datasets from R packages. Versão 0.2.10. Disponível em: https://pypi.org/project/rdatasets/0.2.10/. Acesso em: 25 dez. 2026. Documentação de cada base no repositório acompanhante.
+~ STATACORP. Stata 18 Causal Inference and Treatment-Effects Estimation Reference Manual. College Station: Stata Press, 2023. Disponível em: https://www.stata.com/manuals18/causal.pdf. Acesso em: 25 dez. 2026.
+~ STATSMODELS. The datasets package. Versão 0.15.0, 2026. Disponível em: https://www.statsmodels.org/stable/datasets/index.html. Acesso em: 25 dez. 2026.
+~ WOLPERT, D. H. Stacked generalization. Neural Networks, v. 5, n. 2, p. 241–259, 1992. DOI: 10.1016/S0893-6080(05)80023-1.

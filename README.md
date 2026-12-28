@@ -2,7 +2,7 @@
 
 Hugo Penna de Bediaga Hickman · Dezembro de 2026
 
-[Reproduzir a versão 3.8](adaptive/README.md) · [Plano e análise secundária](adaptive/plan.md)
+[Reproduzir a versão 3.8](adaptive/README.md) · [Plano e análise secundária](adaptive/plan.md) · [Benchmark ampliado de 28/12/2026](benchmarks/2026-12-28/README.md)
 
 ## Repository map
 
@@ -107,3 +107,8 @@ Run `python -m evoformer.reproduce runs/replay` from the repository root to retr
 The pinned environment covers the paper. For additional optional backends install the PyTorch CPU build for your platform and requirements-full.txt. The only private-input test requires a local price file and skips by design when absent. No private prices are included. The wheel contains software only. To build it locally run `python -m pip wheel --no-deps -w dist .`.
 
 The current article and historical report drafts are not included in this public software snapshot. Derived results and analysis scripts are included; the manuscript is forthcoming.
+
+
+## Long-budget evaluation (28 December 2026)
+
+The [paired external benchmark](benchmarks/2026-12-28/README.md) extends the evidence to nine tasks and 324 trajectories across two protocols. At 180 s eligibility the optional adaptive policy had +1.02% and +2.07% RMSE relative to the original in the primary and extended panels, respectively. The original policy remains the reference. The folder includes the revised article, frozen methodology, reproduction scripts, aggregate tables and manifests, without redistributing external datasets or raw private archive receipts.

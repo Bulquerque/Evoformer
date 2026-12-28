@@ -1,0 +1,10 @@
+arm,from_budget,to_budget,paired_cells,improved,worse,unchanged_winner,median_ratio
+adaptativa,10.0,30.0,81,30,32,19,1.0
+adaptativa,30.0,90.0,81,19,14,48,1.0
+adaptativa,90.0,180.0,81,0,0,81,1.0
+grade,10.0,30.0,81,8,14,59,1.0
+grade,30.0,90.0,81,9,4,68,1.0
+grade,90.0,180.0,81,2,4,75,1.0
+original,10.0,30.0,81,30,24,27,1.0
+original,30.0,90.0,81,10,9,62,1.0
+original,90.0,180.0,81,0,0,81,1.0
